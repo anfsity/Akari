@@ -18,6 +18,7 @@ The native login handoff coordinates seamless visual transitions and VT ownershi
 
 - **Shared CPU renderer**: Used by both the desktop window preview (`akari run splash`) and KMS outputs. Scaled portraits and glyph layers are cached per output resolution.
 - **Timing & background**: Pure black background (`#000000`) with a default minimum hold of `3` seconds from first presentation (`AKARI_SPLASH_DURATION=0` disables the hold; `akari run splash` stays open until closed).
+- **Runtime & persistent toggle**: Enabled by default. Production deployments read `/etc/akari/splash.conf` (`enabled=true|false`) once in `system/launch.sh` and export `AKARI_SPLASH=0|1`, which skips both `system/splash.sh` (where `system/sway.conf` falls back to solid `#000000` when `splash.png` is absent) and the pre-desktop `akari-splash` launch in `session_launch.rs` (`event=splash_skipped`). Manage via `akari splash enable|disable|status` (and inspect via `akari login status`).
 - **Multi-GPU & multi-output KMS**: Acquires the seat via `libseat` (logind/seatd), enumerates all primary DRM nodes and active CRTCs without hardcoding a GPU index, and maps XRGB dumb buffers at each display's native resolution (cloned connectors share one buffer).
 - **Teardown & scanout retention**: Drawing stops before releasing resources and seat control. Uses `CLOSEFB` (falling back to `RMFB` on older kernels) so the kernel retains the last frame until the next compositor sets a mode.
 

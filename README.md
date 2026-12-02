@@ -72,14 +72,14 @@ flowchart TD
 
 ### Prerequisites
 
-Development requires Linux, FVM, Rust/Cargo, Flutter Linux build dependencies, and D-Bus utilities. Follow the [environment setup guide](docs/getting-started/installation.md) to prepare your system.
+Development requires Linux, FVM, Rust/Cargo, Flutter Linux build dependencies, and D-Bus utilities. Follow the [environment setup guide](docs/getting-started/installation.md) to prepare your system (`bootstrap-toolchain.sh` checks missing system packages first and offers to install them on Arch, Debian/Ubuntu, and Fedora).
 
 ### Bootstrap Toolchain
 
 ```sh
 git clone https://github.com/anfsity/Akari.git
 cd Akari
-bash scripts/bootstrap-toolchain.sh
+bash scripts/bootstrap-toolchain.sh          # add --runtime for boot login deployment
 ```
 
 ### Try in 30 Seconds
@@ -96,10 +96,10 @@ Use `--scenario` to test specific journeys, `--theme themes/default` to try the 
 
 Akari includes a unified CLI (`packages/akari_cli/bin/akari.dart`) that manages the complete development, verification, and deployment lifecycle.
 
-You can invoke commands directly with `fvm dart run packages/akari_cli/bin/akari.dart <command>`, or install the lightweight shell launcher and autocompletion:
+You can invoke commands directly with `fvm dart run packages/akari_cli/bin/akari.dart <command>`, or install the lightweight shell launcher and autocompletion (auto-detects `SHELL`, or pass `--shell zsh|bash`):
 
 ```sh
-fvm dart run packages/akari_cli/bin/akari.dart install cli --shell zsh   # or bash
+fvm dart run packages/akari_cli/bin/akari.dart install cli
 ```
 
 You can also compile the CLI into a standalone native executable:
@@ -110,7 +110,7 @@ mkdir -p build
 fvm dart compile exe packages/akari_cli/bin/akari.dart -o build/akari
 ```
 
-Run `build/akari` from within the checkout, or set `AKARI_REPO_ROOT` when invoking repository-oriented commands from another directory (`akari login enable|disable|rollback|status|logs` work directly against an installed `/opt/akari` deployment without a checkout).
+Run `build/akari` from within the checkout, or set `AKARI_REPO_ROOT` when invoking repository-oriented commands from another directory (`akari login enable|disable|rollback|status|logs` and `akari splash enable|disable|status` work directly against an installed `/opt/akari` deployment without a checkout).
 
 Once installed, use `akari <command>` directly from anywhere in the repository:
 
@@ -129,6 +129,7 @@ Once installed, use `akari <command>` directly from anywhere in the repository:
 | **`akari login disable`** | Restore the previous system display manager |
 | **`akari login status`** | Check current deployment and systemd service state |
 | **`akari login logs`** | View service journal or component logs (`service`, `backend`, `flutter`, `sway`, `lifecycle`, `bus`) |
+| **`akari splash enable` / `disable` / `status`** | Toggle or inspect the production boot & session-handoff splash |
 
 For shared flags (`--theme`, `--mode`, `--jobs`, `--format`), see the [CLI reference](docs/reference/cli.md).
 
@@ -148,6 +149,8 @@ To check status, rollback, or uninstall:
 
 ```sh
 akari login status     # Inspect installed release and boot selection
+akari splash status    # Check whether the production splash screen is enabled
+akari splash disable   # Skip the startup & session-handoff splash (re-enable with enable)
 akari login rollback   # Switch to the previous deployed version
 akari login disable    # Restore previous display manager
 akari uninstall        # Remove Akari login installation (retains preferences & logs)

@@ -21,7 +21,7 @@ description: 查命令、选项、显示配置和运行报告。
 | `generate-scenes` | 从场景 JSON 生成类型化 Dart（`*.scene.g.dart`） | `--theme` |
 | `verify-perf`（`perf`） | 运行主题声明的性能门槛检查 | `--theme`、`--` 后的透传参数 |
 | `trace-perf`（`trace`） | 运行主题声明的性能耗时跟踪 | `--theme`、`--` 后的透传参数 |
-| `install` | 构建并部署正式开机登录环境 | `--theme`、`--jobs`、`--keyring`、`--dry-run` |
+| `install` | 预检运行时依赖，再构建并部署正式开机登录环境 | `--theme`、`--jobs`、`--keyring`、`--dry-run` |
 | `install cli` | 安装绑定当前仓库的 `akari` 启动器与补全脚本 | `--shell`、`--prefix`、`--rc` |
 | `uninstall` | 卸载正式（`login`）、测试（`test`）或全部（`all`）环境 | `--scope`、`--dry-run` |
 | `login enable` / `disable` | 启用 Akari 开机登录或恢复原显示管理器 | `--dry-run` |
@@ -30,12 +30,13 @@ description: 查命令、选项、显示配置和运行报告。
 | `login enable-gaze` / `disable-gaze` | 在标准 Arch greetd 上启用 Gaze 人脸认证或恢复密码栈 | `--dry-run` |
 | `login status` | 查看部署状态与 systemd 服务状态 | `--format` |
 | `login logs` | 查看服务 journal 或最新登录界面会话日志 | `--component`、`--lines`（`-n`）、`--follow`（`-f`） |
+| `splash enable` / `disable` / `status` | 启用、关闭或查询正式环境启动及会话交接画面 | `--dry-run`（`enable`/`disable`）、`--format`（`status`） |
 | `greetd-test install` | 构建、备份并安装独立 TTY 登录测试环境 | `--theme`、`--dry-run` |
 | `greetd-test start` | 挂载自动恢复计时器并启动独立测试服务（针对 `sddm.service` 主机） | `--scale`、`--log-dir`、`--dry-run` |
 | `greetd-test restore` | 调用独立恢复脚本立即切回 `sddm.service` | `--dry-run` |
 | `greetd-test status` | 查看测试安装状态、服务、恢复计时器与日志路径 | `--format` |
 | `greetd-test logs` | 无需 `sudo` 查看测试启动、会话、截图或恢复日志 | `--run`、`--file`、`--lines`（`-n`）、`--follow`（`-f`） |
-| `toolchain check` / `setup` | 检查或初始化开发环境依赖 | `--dry-run` |
+| `toolchain check` / `setup` | 检查或初始化系统软件包、SDK 与工作区依赖 | `--dry-run`、`--` 后的透传参数（如 `-- --runtime`） |
 | `docs build-api` / `verify` | 构建 Dart API 文档或校验已构建的文档站点 | `--dry-run`；`verify` 在 `--` 后传入站点目录 |
 | `script list` / `run` | 查看并调用仓库 `scripts/` 下的辅助脚本 | `list --format`、`run SCRIPT --dry-run -- 参数` |
 | `completion` | 输出 Shell 补全脚本 | `--shell` |
@@ -44,14 +45,14 @@ description: 查命令、选项、显示配置和运行报告。
 
 - **报告与试运行选项**：`build`、`preview`、`run*`、`verify`、`generate-scenes` 与 `*-perf` 均支持 `--format text|json`、`--report PATH` 和 `--dry-run`（仅打印执行计划而不做实际修改）。
 - **短选项**：`-t`（`--theme`）、`-m`（`--mode`）、`-j`（`--jobs`）。同一次调用中同一参数请勿混用长短选项。
-- **参数原样转发**：`perf`、`trace`、`script run` 和 `docs verify` 会将 `--` 之后的所有参数直接转发给底层执行工具。
+- **参数原样转发**：`perf`、`trace`、`toolchain check`/`setup`、`script run` 和 `docs verify` 会将 `--` 之后的所有参数直接转发给底层执行工具。
 - **Theme Studio 说明**：`akari run studio` 固定使用 debug 模式且不启动后端（不接受 `--mode` 或 `--backend`）。操作说明见仓库内的 [Theme Studio 文档](https://github.com/anfsity/Akari/blob/main/docs/zh-cn/internal/theme-studio.md)。
 
 <a id="production-login-installation"></a>
 
 ## 安装正式登录环境
 
-在已安装对应依赖的 Linux 主机上部署开机登录环境（以普通用户执行编译，在写入系统目录时按需请求 sudo 权限）：
+在已安装对应依赖的 Linux 主机上部署开机登录环境（`akari install` 会在启动 release 编译前无特权快速预检运行时依赖，缺项时提示 `python3 scripts/install-deps.py --scope runtime`；随后以普通用户执行编译，仅在写入系统目录时请求 sudo 权限）：
 
 ```sh
 akari install --theme themes/default --jobs 4
@@ -66,6 +67,7 @@ akari login status
 | `akari-greeter` | 运行登录界面的专用无特权系统账户 |
 | `/opt/akari/releases/` | 按版本存放的发布程序包，通过 `current` 和 `previous` 符号链接切换（自动清理更早的未引用旧版本） |
 | `/etc/akari/greetd.toml` 与 `sway.conf` | Akari 专用配置文件（不修改系统原有的 `/etc/greetd/config.toml`） |
+| `/etc/akari/splash.conf` | 控制开机与桌面交接启动画面是否启用（`enabled=true|false`） |
 | `/etc/akari/display-layout.json` | 首次安装时从当前 Sway/Hyprland 桌面捕获的显示器排列顺序 |
 | `/var/lib/akari/greeter/` | 持久化的登录账户与桌面会话偏好 |
 | `/var/log/akari/greeter/session-*/` | 每次启动生成的 `backend.log`、`flutter.log`、`sway.log`、`lifecycle.log` 与 `bus.log`（保留最近会话记录） |
@@ -83,13 +85,18 @@ akari login status
   ```
 - 在 Arch Linux 上启用或移除 Gaze 人脸认证：使用 `akari login enable-gaze` 与 `akari login disable-gaze`（详见 [Gaze 接入指南](../guides/greetd-testing.md#在-arch-上接入-greetd)）。
 
-### 服务管理、日志与卸载
+### 服务管理、Splash 开关、日志与卸载
 
 ```sh
 # 查看服务 journal 或组件日志（service、backend、flutter、sway、lifecycle、bus）
 akari login logs
 akari login logs --component backend --lines 200
 akari login logs --component flutter --follow
+
+# 查询或切换正式环境开机与会话交接启动画面
+akari splash status
+akari splash disable
+akari splash enable
 
 # 回滚到上一版本或恢复原开机显示管理器
 akari login rollback
@@ -101,28 +108,31 @@ akari uninstall
 ```
 
 :::tip[TTY 紧急恢复]
-`login enable` 和 `login disable` 只更新开机服务符号链接，不会中断当前桌面。如果在 TTY 下无法访问源码仓库或 Dart SDK，可直接调用已安装的控制器恢复原显示管理器：
+`login enable` 和 `login disable` 只更新开机服务符号链接，不会中断当前桌面。如果在 TTY 下无法访问源码仓库或 Dart SDK，可直接调用已安装的控制器恢复原显示管理器或切换 splash：
 ```sh
 sudo python3 /opt/akari/manage.py disable
+# 或单独关闭启动画面：
+sudo python3 /opt/akari/manage.py splash-disable
 ```
-随后重启系统即可回到原来的登录管理器。
+随后重启系统即可回到原来的登录管理器（或在下一次启动登录界面时生效新的 splash 设置）。
 :::
 
 <a id="shell-launcher-and-completion"></a>
 
 ## Shell 启动器与补全
 
-在用户目录安装绑定当前仓库的 `akari` 启动器（`~/.local/bin/akari`）与补全脚本（`~/.local/share/akari/`）：
+在用户目录安装绑定当前仓库的 `akari` 启动器（`~/.local/bin/akari`）与补全脚本（`~/.local/share/akari/`）。未传入 `--shell` 时会自动根据 `SHELL` 识别 `zsh` 或 `bash`（未识别时回退为 `bash`）：
 
 ```sh
+fvm dart run packages/akari_cli/bin/akari.dart install cli
+# 或显式指定：
 fvm dart run packages/akari_cli/bin/akari.dart install cli --shell zsh
-# 或使用 bash：
 fvm dart run packages/akari_cli/bin/akari.dart install cli --shell bash
 ```
 
 - 可通过 `--prefix PATH` 和 `--rc PATH` 自定义安装路径与 Shell 配置文件。
 - 若移动了仓库位置，或修改了 `packages/akari_cli/lib/src/cli/definition.dart` 中的命令定义，请重新执行 `install cli`。
-- 使用 `akari completion --shell zsh|bash` 可直接输出补全脚本内容。
+- 使用 `akari completion [--shell zsh|bash]` 可直接输出补全脚本内容。
 
 ### 编译独立原生 CLI 可执行文件
 
@@ -134,15 +144,18 @@ mkdir -p build
 fvm dart compile exe packages/akari_cli/bin/akari.dart -o build/akari
 ```
 
-在仓库目录内可直接运行 `build/akari`；若在其他工作目录下调用仓库相关命令，请通过 `AKARI_REPO_ROOT` 指定仓库根目录（`akari login enable|disable|rollback|status|logs` 可脱离源码仓库直接调用 `/opt/akari/manage.py`）。
+在仓库目录内可直接运行 `build/akari`；若在其他工作目录下调用仓库相关命令，请通过 `AKARI_REPO_ROOT` 指定仓库根目录（`akari login enable|disable|rollback|status|logs` 与 `akari splash enable|disable|status` 可脱离源码仓库直接调用 `/opt/akari/manage.py`）。
 
 ## 仓库脚本
 
-在仓库根目录下查找并运行 `scripts/` 中的辅助脚本：
+在仓库根目录下查找并运行 `scripts/` 中的辅助脚本，或通过 `akari toolchain` 快捷调用：
 
 ```sh
+akari toolchain check -- --runtime
+akari toolchain setup -- --runtime
 akari script list
 akari script list --format json
+akari script run install-deps.py -- --scope all --dry-run
 akari script run run-backend.sh -- --help
 akari script run greetd-test/display-layout.py -- capture
 ```

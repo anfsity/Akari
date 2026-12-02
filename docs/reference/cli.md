@@ -19,7 +19,7 @@ Run commands from the repository root with `fvm dart run packages/akari_cli/bin/
 | `generate-scenes` | Generate typed Dart (`*.scene.g.dart`) from scene JSON | `--theme` |
 | `verify-perf` (`perf`) | Execute the theme's declared performance gate | `--theme`, arguments after `--` |
 | `trace-perf` (`trace`) | Execute the theme's declared performance trace | `--theme`, arguments after `--` |
-| `install` | Build and deploy the production login environment | `--theme`, `--jobs`, `--keyring`, `--dry-run` |
+| `install` | Preflight runtime tools, then build and deploy the production login environment | `--theme`, `--jobs`, `--keyring`, `--dry-run` |
 | `install cli` | Install the repository-bound `akari` launcher and completion | `--shell`, `--prefix`, `--rc` |
 | `uninstall` | Remove production (`login`), `test`, or `all` installations | `--scope`, `--dry-run` |
 | `login enable` / `disable` | Enable Akari for next boot or restore the prior display manager | `--dry-run` |
@@ -28,12 +28,13 @@ Run commands from the repository root with `fvm dart run packages/akari_cli/bin/
 | `login enable-gaze` / `disable-gaze` | Enable Gaze face auth on stock Arch greetd or restore password stack | `--dry-run` |
 | `login status` | Inspect deployment and systemd service state | `--format` |
 | `login logs` | Read the service journal or latest greeter session logs | `--component`, `--lines` (`-n`), `--follow` (`-f`) |
+| `splash enable` / `disable` / `status` | Toggle or inspect the production startup and session-handoff splash | `--dry-run` (`enable`/`disable`), `--format` (`status`) |
 | `greetd-test install` | Build, back up, and install the standalone TTY test harness | `--theme`, `--dry-run` |
 | `greetd-test start` | Arm recovery timers and start the standalone test service (`sddm.service` hosts) | `--scale`, `--log-dir`, `--dry-run` |
 | `greetd-test restore` | Restore `sddm.service` using the installed recovery script | `--dry-run` |
 | `greetd-test status` | Inspect test installation, service, recovery timer, and log paths | `--format` |
 | `greetd-test logs` | Read test startup, greeter, screenshot, or recovery logs without `sudo` | `--run`, `--file`, `--lines` (`-n`), `--follow` (`-f`) |
-| `toolchain check` / `setup` | Verify or initialize development dependencies | `--dry-run` |
+| `toolchain check` / `setup` | Verify or initialize system packages, SDKs, and workspace dependencies | `--dry-run`, arguments after `--` (e.g., `-- --runtime`) |
 | `docs build-api` / `verify` | Generate Dart API docs or verify a built handbook directory | `--dry-run`, site path after `--` for `verify` |
 | `script list` / `run` | List or invoke repository helper scripts | `list --format`, `run SCRIPT --dry-run -- args` |
 | `completion` | Print a shell completion script | `--shell` |
@@ -42,12 +43,12 @@ Run commands from the repository root with `fvm dart run packages/akari_cli/bin/
 
 - **Report & dry-run flags**: `build`, `preview`, `run*`, `verify`, `generate-scenes`, and `*-perf` accept `--format text|json`, `--report PATH`, and `--dry-run`.
 - **Short options**: `-t` (`--theme`), `-m` (`--mode`), and `-j` (`--jobs`). Do not mix short and long forms of the same flag in one call.
-- **Pass-through arguments**: `perf`, `trace`, `script run`, and `docs verify` forward arguments after `--` verbatim.
+- **Pass-through arguments**: `perf`, `trace`, `toolchain check`/`setup`, `script run`, and `docs verify` forward arguments after `--` verbatim.
 - **Theme Studio notes**: `akari run studio` always runs in debug mode without a backend (`--mode` and `--backend` are not accepted). See the internal [Theme Studio guide](https://github.com/anfsity/Akari/blob/main/docs/internal/theme-studio.md).
 
 ## Production login installation
 
-Deploy Akari as a systemd display manager on Linux hosts with `systemd`, `greetd`, `sway`, `python3`, `swaymsg`, `swaybg`, `dbus-daemon`, `busctl`, `setpriv`, `setsid`, and `accountsservice`:
+Deploy Akari as a systemd display manager on Linux hosts with `systemd`, `greetd`, `sway`, `python3`, `swaymsg`, `swaybg`, `dbus-daemon`, `busctl`, `setpriv`, `setsid`, and `accountsservice` (`akari install` runs a fast unprivileged runtime check before starting the release build and points to `python3 scripts/install-deps.py --scope runtime` if anything is missing):
 
 ```sh
 akari install --theme themes/default --jobs 4
@@ -62,6 +63,7 @@ akari login status
 | `akari-greeter` | Dedicated unprivileged system account running the greeter |
 | `/opt/akari/releases/` | Versioned release bundles with `current` and `previous` symlinks (older unreferenced releases are pruned automatically) |
 | `/etc/akari/greetd.toml` & `sway.conf` | Isolated Akari configuration (leaves `/etc/greetd/config.toml` untouched) |
+| `/etc/akari/splash.conf` | Controls whether the startup and desktop-handoff splash screen is enabled (`enabled=true|false`) |
 | `/etc/akari/display-layout.json` | Monitor order captured from your active Sway/Hyprland desktop on first install |
 | `/var/lib/akari/greeter/` | Persistent account/session preferences |
 | `/var/log/akari/greeter/session-*/` | Per-launch `backend.log`, `flutter.log`, `sway.log`, `lifecycle.log`, and `bus.log` (retains recent sessions) |
@@ -79,13 +81,18 @@ akari login status
   ```
 - Enable or remove Gaze facial authentication on Arch Linux with `akari login enable-gaze` and `akari login disable-gaze` (see [Gaze setup](../guides/greetd-testing.md#connect-greetd-on-arch)).
 
-### Service management, logs, and uninstall
+### Service management, splash toggle, logs, and uninstall
 
 ```sh
 # Read service journal or component logs (service, backend, flutter, sway, lifecycle, bus)
 akari login logs
 akari login logs --component backend --lines 200
 akari login logs --component flutter --follow
+
+# Toggle or inspect the production boot & session-handoff splash
+akari splash status
+akari splash disable
+akari splash enable
 
 # Switch back to the previous release or prior display manager
 akari login rollback
@@ -97,26 +104,29 @@ akari uninstall
 ```
 
 :::tip[Emergency TTY recovery]
-`login enable` and `login disable` update boot symlinks without stopping your active desktop. If you need to disable Akari from a TTY without the repository or Dart SDK, run:
+`login enable` and `login disable` update boot symlinks without stopping your active desktop. If you need to disable Akari or toggle the splash from a TTY without the repository or Dart SDK, run:
 ```sh
 sudo python3 /opt/akari/manage.py disable
+# Or toggle splash directly:
+sudo python3 /opt/akari/manage.py splash-disable
 ```
-Then reboot to return to your previous display manager.
+Then reboot to return to your previous display manager (or apply the updated splash setting on the next greeter launch).
 :::
 
 ## Shell launcher and completion
 
-Install the user-level `akari` wrapper (`~/.local/bin/akari`) and completion scripts (`~/.local/share/akari/`):
+Install the user-level `akari` wrapper (`~/.local/bin/akari`) and completion scripts (`~/.local/share/akari/`). When `--shell` is omitted, `install cli` inspects `SHELL` (`zsh` or `bash`, falling back to `bash`):
 
 ```sh
+fvm dart run packages/akari_cli/bin/akari.dart install cli
+# Or override explicitly:
 fvm dart run packages/akari_cli/bin/akari.dart install cli --shell zsh
-# Or for bash:
 fvm dart run packages/akari_cli/bin/akari.dart install cli --shell bash
 ```
 
 - Use `--prefix PATH` and `--rc PATH` to customize installation locations.
 - Re-run `install cli` if you move the repository or update CLI option definitions in `packages/akari_cli/lib/src/cli/definition.dart`.
-- Print raw completion scripts manually with `akari completion --shell zsh|bash`.
+- Print raw completion scripts manually with `akari completion [--shell zsh|bash]`.
 
 ### Compiling a standalone CLI executable
 
@@ -128,15 +138,18 @@ mkdir -p build
 fvm dart compile exe packages/akari_cli/bin/akari.dart -o build/akari
 ```
 
-Run `build/akari` inside the checkout, or set `AKARI_REPO_ROOT` when invoking repository-oriented commands from another directory (`akari login enable|disable|rollback|status|logs` work directly against `/opt/akari/manage.py` without a checkout).
+Run `build/akari` inside the checkout, or set `AKARI_REPO_ROOT` when invoking repository-oriented commands from another directory (`akari login enable|disable|rollback|status|logs` and `akari splash enable|disable|status` work directly against `/opt/akari/manage.py` without a checkout).
 
 ## Repository scripts
 
-Discover and run helper scripts under `scripts/` with the repository root as working directory:
+Discover and run helper scripts under `scripts/` with the repository root as working directory, or use the `akari toolchain` wrappers:
 
 ```sh
+akari toolchain check -- --runtime
+akari toolchain setup -- --runtime
 akari script list
 akari script list --format json
+akari script run install-deps.py -- --scope all --dry-run
 akari script run run-backend.sh -- --help
 akari script run greetd-test/display-layout.py -- capture
 ```
