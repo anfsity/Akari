@@ -358,14 +358,28 @@ def validate_installation():
         raise ValueError('Akari is not installed; run akari install first.')
 
 
+def resolve_runtime_executable(name, fallbacks):
+    resolved = shutil.which(name)
+    if resolved is not None:
+        return Path(resolved)
+    for candidate in fallbacks:
+        if os.access(candidate, os.X_OK):
+            return candidate
+    return fallbacks[0]
+
+
 def validate_runtime():
     for command in ['systemctl', 'dbus-daemon', 'busctl', 'setpriv', 'swaymsg', 'swaybg',
-                    'python3', 'bash', 'useradd', 'nologin']:
+                    'python3', 'bash']:
         if shutil.which(command) is None:
             raise ValueError(f'Missing required command: {command}')
-    for name, fallback in [('greetd', Path('/usr/bin/greetd')), ('sway', Path('/usr/bin/sway'))]:
-        resolved = shutil.which(name)
-        binary = Path(resolved) if resolved is not None else fallback
+    for name, fallbacks in [
+        ('greetd', [Path('/usr/bin/greetd'), Path('/usr/sbin/greetd')]),
+        ('sway', [Path('/usr/bin/sway')]),
+        ('useradd', [Path('/usr/sbin/useradd'), Path('/sbin/useradd')]),
+        ('nologin', [Path('/usr/sbin/nologin'), Path('/sbin/nologin')]),
+    ]:
+        binary = resolve_runtime_executable(name, fallbacks)
         if not os.access(binary, os.X_OK):
             raise ValueError(f'Missing executable: {binary}')
     if not PAM.is_file():
@@ -394,8 +408,9 @@ def create_installation(source, bundle, backend, splash, layout, keyring='auto')
     try:
         greeter = pwd.getpwnam(GREETER)
     except KeyError:
+        nologin = str(resolve_runtime_executable('nologin', [Path('/usr/sbin/nologin'), Path('/sbin/nologin')]))
         subprocess.run(['useradd', '--system', '--user-group', '--home-dir',
-                        str(STATE / 'greeter'), '--shell', shutil.which('nologin'),
+                        str(STATE / 'greeter'), '--shell', nologin,
                         GREETER], check=True)
         greeter = pwd.getpwnam(GREETER)
     if greeter.pw_uid == 0:
@@ -718,7 +733,7 @@ def parse_arguments():
     keyring.add_argument('--keyring', choices=keyring_options, default='auto')
     uninstall = commands.add_parser('uninstall')
     uninstall.add_argument('--scope', choices=['login', 'test', 'all'], default='login')
-    for name in ['enable', 'disable', 'rollback', 'enable-gaze', 'disable-gaze', 'splash-enable', 'splash-disable']:
+    for name in ['enable', 'disable', 'rollback', 'enable-gaze', 'disable-gaze', 'splash-enable', 'splash-disable', 'check-runtime']:
         commands.add_parser(name)
     splash_status = commands.add_parser('splash-status')
     splash_status.add_argument('--format', choices=['text', 'json'], default='text')
@@ -799,6 +814,9 @@ def main():
         if arguments.lines < 1:
             raise ValueError('--lines must be a positive integer.')
         return show_logs(arguments.component, arguments.lines, arguments.follow)
+    if arguments.command == 'check-runtime':
+        validate_runtime()
+        return 0
     if os.geteuid() != 0:
         raise ValueError('This operation requires root; invoke it through akari or sudo python3.')
     lock_paths = [LOCK]
