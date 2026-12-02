@@ -150,6 +150,17 @@ Future<int> runLoginCommand(
   if (build == null) return _runInvocation(invocation);
 
   final sourceRoot = repoRoot!;
+  final preflight = await Process.run('python3', [
+    script.path,
+    'check-runtime',
+  ]);
+  if (preflight.exitCode != 0) {
+    stderr.write(preflight.stderr);
+    stderr.writeln(
+      'Install missing runtime dependencies with: python3 ${sourceRoot.path}/scripts/install-deps.py --scope runtime',
+    );
+    return preflight.exitCode;
+  }
   stderr.writeln('Building the production theme and backend without root...');
   final process = await Process.start(build.first, build.skip(1).toList());
   final output = process.stdout
