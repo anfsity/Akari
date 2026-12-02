@@ -57,6 +57,21 @@ check_pkg_config() {
   fi
 }
 
+check_accounts_service() {
+  if command -v busctl >/dev/null 2>&1 &&
+    busctl --system call org.freedesktop.Accounts /org/freedesktop/Accounts \
+      org.freedesktop.Accounts ListCachedUsers >/dev/null 2>&1; then
+    printf 'ok   %-20s %s\n' accountsservice 'D-Bus service available'
+  elif [[ -f /usr/share/dbus-1/system-services/org.freedesktop.Accounts.service ]]; then
+    printf 'ok   %-20s %s\n' accountsservice '/usr/share/dbus-1/system-services/org.freedesktop.Accounts.service'
+  elif [[ "$require_runtime" -eq 1 ]]; then
+    printf 'miss %-20s\n' accountsservice
+    missing=1
+  else
+    printf 'warn %-20s not installed; needed for login deployment\n' accountsservice
+  fi
+}
+
 printf '%s\n' "Akari toolchain: $repo_root"
 if [[ ! -f "$repo_root/apps/greeter/pubspec.yaml" ]]; then
   printf 'miss %-20s apps/greeter/pubspec.yaml is missing\n' project
@@ -67,6 +82,7 @@ if [[ ! -f "$repo_root/crates/akari-backend/Cargo.toml" ]]; then
   missing=1
 fi
 
+check_command git
 check_command cargo
 check_command python3
 check_command dbus-daemon
@@ -78,8 +94,10 @@ check_command cmake
 check_command ninja
 check_command pkg-config
 check_pkg_config libseat 'libseat development files'
+check_pkg_config libdrm 'libdrm development files'
 check_pkg_config gtk+-3.0 'GTK 3 development files'
 check_pkg_config epoxy 'libepoxy development files'
+check_pkg_config liblzma 'liblzma development files'
 
 if command -v cargo >/dev/null 2>&1 && [[ -f "$repo_root/crates/akari-backend/Cargo.toml" ]]; then
   if cargo metadata \
@@ -106,8 +124,12 @@ if [[ -n "${AKARI_RESOLVED_DART_BIN:-}" && -x "$AKARI_RESOLVED_DART_BIN" ]]; the
   dart_command=("$AKARI_RESOLVED_DART_BIN")
 fi
 
+fvm_missing=0
 if [[ "${flutter_command[0]}" == fvm || "${dart_command[0]}" == fvm ]]; then
   check_command fvm
+  if ! command -v fvm >/dev/null 2>&1; then
+    fvm_missing=1
+  fi
 fi
 
 check_sdk() {
@@ -135,9 +157,11 @@ check_sdk flutter "${flutter_command[@]}"
 check_sdk dart "${dart_command[@]}"
 
 check_runtime_command sway
+check_runtime_command swaymsg
 check_runtime_command swaybg
 check_runtime_command grim
 check_runtime_command greetd
+check_accounts_service
 
 if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
   printf 'ok   %-20s %s\n' WAYLAND_DISPLAY "$WAYLAND_DISPLAY"
@@ -146,5 +170,15 @@ else
 fi
 
 if [[ "$missing" -ne 0 ]]; then
+  if command -v python3 >/dev/null 2>&1 && [[ -f "$script_dir/install-deps.py" ]]; then
+    dep_scope='build'
+    if [[ "$require_runtime" -eq 1 ]]; then
+      dep_scope='all'
+    fi
+    python3 "$script_dir/install-deps.py" --scope "$dep_scope" --print-command || true
+  fi
+  if [[ "$fvm_missing" -eq 1 ]]; then
+    printf '%s\n' 'Install FVM (https://fvm.app/documentation/getting-started/installation) or set AKARI_FLUTTER_BIN.' >&2
+  fi
   exit 1
 fi
