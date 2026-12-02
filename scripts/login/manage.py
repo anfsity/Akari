@@ -625,6 +625,47 @@ def remove_installation(scope='login'):
     print(f'Akari {scope} installation resources removed. Greeter accounts, preferences, logs and CLI launcher were retained.')
 
 
+def get_splash_config_path():
+    return CONFIGURATION / 'splash.conf'
+
+
+def get_splash_status():
+    path = get_splash_config_path()
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError(f'{path} must be a regular file.')
+    if not path.exists():
+        return {'enabled': True, 'configured': False, 'config_path': str(path)}
+    enabled = None
+    for raw_line in path.read_text().splitlines():
+        line = raw_line.split('#', 1)[0].strip()
+        if not line:
+            continue
+        if '=' not in line:
+            raise ValueError(f'Malformed line in {path}: {raw_line}')
+        key, value = (part.strip() for part in line.split('=', 1))
+        if key == 'enabled':
+            if value in ['true', '1']:
+                enabled = True
+            elif value in ['false', '0']:
+                enabled = False
+            else:
+                raise ValueError(f'Invalid enabled value in {path}: {value}')
+    return {
+        'enabled': True if enabled is None else enabled,
+        'configured': enabled is not None,
+        'config_path': str(path),
+    }
+
+
+def update_splash_enabled(enabled):
+    validate_installation()
+    path = get_splash_config_path()
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError(f'{path} must be a regular file.')
+    write_bytes_atomic(path, f"enabled={'true' if enabled else 'false'}\n".encode(), mode=0o644)
+    print(f"Splash {'enabled' if enabled else 'disabled'} for the next greeter and desktop handoff.")
+
+
 def get_status():
     result = subprocess.run(['systemctl', 'show', '--no-pager',
                              '--property=Id,LoadState,ActiveState,SubState,Result',
@@ -637,6 +678,7 @@ def get_status():
         'installed': (INSTALLATION / 'installation.json').is_file(),
         'release': str((INSTALLATION / 'current').resolve()) if (INSTALLATION / 'current').exists() else None,
         'display_manager': get_display_manager_target(),
+        'splash_enabled': get_splash_status()['enabled'],
         'recovery_pending': SNAPSHOT.exists(),
         'log_directory': str(LOGS),
         'units': [dict(line.split('=', 1) for line in block.splitlines() if '=' in line)
@@ -673,8 +715,10 @@ def parse_arguments():
     keyring.add_argument('--keyring', choices=keyring_options, default='auto')
     uninstall = commands.add_parser('uninstall')
     uninstall.add_argument('--scope', choices=['login', 'test', 'all'], default='login')
-    for name in ['enable', 'disable', 'rollback', 'enable-gaze', 'disable-gaze']:
+    for name in ['enable', 'disable', 'rollback', 'enable-gaze', 'disable-gaze', 'splash-enable', 'splash-disable']:
         commands.add_parser(name)
+    splash_status = commands.add_parser('splash-status')
+    splash_status.add_argument('--format', choices=['text', 'json'], default='text')
     status = commands.add_parser('status')
     status.add_argument('--format', choices=['text', 'json'], default='text')
     logs = commands.add_parser('logs')
@@ -732,10 +776,21 @@ def main():
             print(json.dumps(result))
         else:
             print(f"Installed: {result['installed']}\nRelease: {result['release']}\n"
-                  f"Boot login: {result['display_manager']}\nRecovery pending: {result['recovery_pending']}\n"
+                  f"Boot login: {result['display_manager']}\n"
+                  f"Splash: {'enabled' if result['splash_enabled'] else 'disabled'}\n"
+                  f"Recovery pending: {result['recovery_pending']}\n"
                   f"Greeter logs: {result['log_directory']}")
             for unit in result['units']:
                 print(f"{unit['Id']}: {unit['LoadState']}, {unit['ActiveState']}/{unit['SubState']}")
+        return 0
+    if arguments.command == 'splash-status':
+        result = get_splash_status()
+        if arguments.format == 'json':
+            print(json.dumps(result))
+        else:
+            state = 'enabled' if result['enabled'] else 'disabled'
+            suffix = '' if result['configured'] else ' (default)'
+            print(f"Splash: {state}{suffix}\nConfig: {result['config_path']}")
         return 0
     if arguments.command == 'logs':
         if arguments.lines < 1:
@@ -764,6 +819,10 @@ def main():
                 enable_gaze()
             case 'disable-gaze':
                 disable_gaze()
+            case 'splash-enable':
+                update_splash_enabled(True)
+            case 'splash-disable':
+                update_splash_enabled(False)
             case 'enable':
                 enable_login()
             case 'disable':
