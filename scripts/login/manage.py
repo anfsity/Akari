@@ -664,6 +664,9 @@ def update_splash_enabled(enabled):
         raise ValueError(f'{path} must be a regular file.')
     write_bytes_atomic(path, f"enabled={'true' if enabled else 'false'}\n".encode(), mode=0o644)
     print(f"Splash {'enabled' if enabled else 'disabled'} for the next greeter and desktop handoff.")
+    launcher = INSTALLATION / 'current/launch.sh'
+    if launcher.is_file() and 'AKARI_SPLASH_CONFIG' not in launcher.read_text():
+        print('The installed release predates splash configuration; run akari install to apply it.')
 
 
 def get_status():
