@@ -26,6 +26,7 @@ Future<int> runCliCommand(CliCommand command, CliArguments input) async {
     case 'docs':
     case 'greetd-test':
     case 'login':
+    case 'splash':
       getCliOptionValues(command, arguments);
       writeCliUsage(command);
       return 0;
@@ -34,12 +35,19 @@ Future<int> runCliCommand(CliCommand command, CliArguments input) async {
     case 'login configure-keyring':
     case 'login enable-gaze':
     case 'login disable-gaze':
-      return runLoginCommand(command, arguments, repoRoot: findRepositoryRoot());
+      return runLoginCommand(
+        command,
+        arguments,
+        repoRoot: findRepositoryRoot(),
+      );
     case 'login enable':
     case 'login disable':
     case 'login rollback':
     case 'login status':
     case 'login logs':
+    case 'splash enable':
+    case 'splash disable':
+    case 'splash status':
       return runLoginCommand(
         command,
         arguments,

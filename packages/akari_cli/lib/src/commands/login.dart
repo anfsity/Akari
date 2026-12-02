@@ -15,8 +15,16 @@ Future<int> runLoginCommand(
 }) async {
   final values = getCliOptionValues(command, arguments);
   final root = installation ?? Directory(loginInstallationPath);
-  final operation = command.name.split(' ').last;
-  final query = operation == 'status' || operation == 'logs';
+  final operation = switch (command.name) {
+    'splash enable' => 'splash-enable',
+    'splash disable' => 'splash-disable',
+    'splash status' => 'splash-status',
+    _ => command.name.split(' ').last,
+  };
+  final query =
+      operation == 'status' ||
+      operation == 'logs' ||
+      operation == 'splash-status';
   final lines = operation == 'logs'
       ? parsePositiveInteger(
           values['--lines'],
@@ -32,19 +40,26 @@ Future<int> runLoginCommand(
         )
       : 4;
   final controller = File('${root.path}/manage.py');
-  final needsRepoScript =
-      const {
-        'install',
-        'uninstall',
-        'configure-keyring',
-        'enable-gaze',
-        'disable-gaze',
-      }.contains(operation) ||
-      (query && !controller.existsSync() && repoRoot != null);
-  if (needsRepoScript && repoRoot == null) {
+  final requiresRepoScript = const {
+    'install',
+    'uninstall',
+    'configure-keyring',
+    'enable-gaze',
+    'disable-gaze',
+  }.contains(operation);
+  final prefersRepoScript = const {
+    'splash-enable',
+    'splash-disable',
+    'splash-status',
+  }.contains(operation);
+  if (requiresRepoScript && repoRoot == null) {
     throw StateError('Run akari $operation from inside an Akari repository.');
   }
-  final script = needsRepoScript
+  final useRepoScript =
+      requiresRepoScript ||
+      (repoRoot != null &&
+          (prefersRepoScript || (query && !controller.existsSync())));
+  final script = useRepoScript
       ? File('${repoRoot!.path}/scripts/login/manage.py')
       : controller;
   final privilege = <String>[];

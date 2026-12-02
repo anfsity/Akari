@@ -376,6 +376,29 @@ const cliCommands = [
     options: ['--component', '--lines', '--follow'],
   ),
   CliCommand(
+    'splash',
+    'Manage the native startup and session-handoff splash screen.',
+    group: CommandGroup.installation,
+  ),
+  CliCommand(
+    'splash enable',
+    'Enable the native splash screen for the next login and desktop handoff.',
+    group: CommandGroup.installation,
+    options: ['--dry-run'],
+  ),
+  CliCommand(
+    'splash disable',
+    'Disable the native splash screen for the next login and desktop handoff.',
+    group: CommandGroup.installation,
+    options: ['--dry-run'],
+  ),
+  CliCommand(
+    'splash status',
+    'Show whether the production splash screen is enabled.',
+    group: CommandGroup.installation,
+    options: ['--format'],
+  ),
+  CliCommand(
     'completion',
     'Print a shell completion script.',
     group: CommandGroup.tools,
@@ -554,7 +577,8 @@ Map<String, String> getCliOptionValues(
     } else if (equals >= 0) {
       value = argument.substring(equals + 1);
     } else {
-      if (index + 1 >= arguments.length || _isOptionFlag(arguments[index + 1])) {
+      if (index + 1 >= arguments.length ||
+          _isOptionFlag(arguments[index + 1])) {
         throw FormatException('Missing value for ${option.name}.');
       }
       value = arguments[++index];
