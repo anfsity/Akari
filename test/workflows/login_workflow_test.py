@@ -734,6 +734,7 @@ print(json.dumps({{'release': os.environ['AKARI_RELEASE'],
         current.symlink_to(release)
         result = subprocess.run(['bash', str(current / 'launch.sh')],
                                 env={**os.environ, 'WLR_BACKENDS': 'headless',
+                                     'AKARI_SPLASH_CONFIG': str(self.root / 'splash.conf'),
                                      'PATH': self.environment['PATH']},
                                 capture_output=True, text=True, timeout=5)
         self.assertEqual(result.returncode, 0, result.stderr)

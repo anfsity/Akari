@@ -29,12 +29,16 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
-AKARI_SPLASH_PARENT_PID="$$" "$AKARI_SPLASH_BIN" kms \
-  --snapshot "$AKARI_LOG_DIR/splash.png" >> "$AKARI_LOG_DIR/lifecycle.log" 2>&1 &
-splash_pid=$!
-wait "$splash_pid" || splash_status=$?
-splash_pid=''
-printf 'event=splash_finished status=%s\n' "$splash_status" >> "$AKARI_LOG_DIR/lifecycle.log"
+if [[ "${AKARI_SPLASH:-1}" == '0' ]]; then
+  printf 'event=splash_skipped\n' >> "$AKARI_LOG_DIR/lifecycle.log"
+else
+  AKARI_SPLASH_PARENT_PID="$$" "$AKARI_SPLASH_BIN" kms \
+    --snapshot "$AKARI_LOG_DIR/splash.png" >> "$AKARI_LOG_DIR/lifecycle.log" 2>&1 &
+  splash_pid=$!
+  wait "$splash_pid" || splash_status=$?
+  splash_pid=''
+  printf 'event=splash_finished status=%s\n' "$splash_status" >> "$AKARI_LOG_DIR/lifecycle.log"
+fi
 "$@" <&0 &
 compositor_pid=$!
 compositor_status=0

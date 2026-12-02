@@ -20,6 +20,29 @@ chmod 0755 "$AKARI_LOG_DIR"
 export AKARI_BACKEND_MODE=real
 export AKARI_BACKEND_BIN="$AKARI_RELEASE/backend"
 export AKARI_SPLASH_BIN="$AKARI_RELEASE/akari-splash"
+if [[ -z "${AKARI_SPLASH:-}" ]]; then
+  splash_config="${AKARI_SPLASH_CONFIG:-/etc/akari/splash.conf}"
+  export AKARI_SPLASH=1
+  if [[ -f "$splash_config" && ! -L "$splash_config" ]]; then
+    while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
+      line="${raw_line%%#*}"
+      line="${line#"${line%%[![:space:]]*}"}"
+      line="${line%"${line##*[![:space:]]}"}"
+      [[ -n "$line" && "$line" == *=* ]] || continue
+      key="${line%%=*}"
+      value="${line#*=}"
+      key="${key%"${key##*[![:space:]]}"}"
+      value="${value#"${value%%[![:space:]]*}"}"
+      if [[ "$key" == 'enabled' ]]; then
+        case "$value" in
+          false|0) export AKARI_SPLASH=0 ;;
+          true|1) export AKARI_SPLASH=1 ;;
+          *) printf 'event=splash_config_invalid value=%s\n' "$value" ;;
+        esac
+      fi
+    done < "$splash_config"
+  fi
+fi
 export AKARI_APP="$AKARI_RELEASE/frontend/greeter"
 export AKARI_WINDOW_MODE=fullscreen
 export XDG_STATE_HOME=/var/lib/akari/greeter
