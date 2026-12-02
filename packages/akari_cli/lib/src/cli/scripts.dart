@@ -26,6 +26,11 @@ const repositoryScripts = [
     'Check native tools and SDK dependencies.',
   ),
   ScriptDefinition(
+    'install-deps.py',
+    ScriptKind.tool,
+    'Check and optionally install distribution system dependencies.',
+  ),
+  ScriptDefinition(
     'build-api-docs.sh',
     ScriptKind.tool,
     'Build Dart API documentation.',
