@@ -67,12 +67,14 @@ Future<int> runCliCommand(CliCommand command, CliArguments input) async {
       );
     case 'completion':
       final values = getCliOptionValues(command, arguments);
-      stdout.write(getShellCompletion(values['--shell'] ?? 'zsh'));
+      stdout.write(
+        getShellCompletion(values['--shell'] ?? getDefaultCliShell()),
+      );
       return 0;
     case 'install cli':
       final repoRoot = findRepositoryRoot();
       final values = getCliOptionValues(command, arguments);
-      final shell = values['--shell'] ?? 'zsh';
+      final shell = values['--shell'] ?? getDefaultCliShell();
       final home = findUserHomeDirectory(
         requiredMessage: 'HOME is required for installation.',
       ).path;

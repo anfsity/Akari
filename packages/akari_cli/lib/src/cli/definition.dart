@@ -134,7 +134,7 @@ const cliOptions = {
   '--help': CliOption('--help', 'Show help.', short: '-h'),
   '--shell': CliOption(
     '--shell',
-    'Shell for completion (install cli default: zsh).',
+    'Shell for completion (default: detected from SHELL, fallback bash).',
     valueName: 'SHELL',
     values: ['zsh', 'bash'],
   ),
@@ -450,13 +450,17 @@ const cliCommands = [
     group: CommandGroup.tools,
     scriptPath: 'check-toolchain.sh',
     options: ['--dry-run'],
+    forwardsArguments: true,
+    examples: ['akari toolchain check', 'akari toolchain check -- --runtime'],
   ),
   CliCommand(
     'toolchain setup',
-    'Install the configured SDK and fetch dependencies.',
+    'Check system dependencies, install the configured SDK, and fetch workspace dependencies.',
     group: CommandGroup.tools,
     scriptPath: 'bootstrap-toolchain.sh',
     options: ['--dry-run'],
+    forwardsArguments: true,
+    examples: ['akari toolchain setup', 'akari toolchain setup -- --runtime'],
   ),
   CliCommand(
     'docs',

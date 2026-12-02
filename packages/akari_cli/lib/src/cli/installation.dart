@@ -2,6 +2,13 @@ import 'dart:io';
 
 import 'completion.dart';
 
+String getDefaultCliShell([String? loginShell]) {
+  final shellName = (loginShell ?? Platform.environment['SHELL'] ?? '')
+      .split('/')
+      .last;
+  return shellName == 'zsh' ? 'zsh' : 'bash';
+}
+
 Future<void> installCli({
   required Directory repoRoot,
   required Directory prefix,
