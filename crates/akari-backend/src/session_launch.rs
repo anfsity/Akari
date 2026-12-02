@@ -63,6 +63,9 @@ pub fn create_session_launch(session: &SessionEntry) -> io::Result<(Vec<String>,
     if let Ok(duration) = env::var("AKARI_SPLASH_DURATION") {
         environment.push(format!("AKARI_SPLASH_DURATION={duration}"));
     }
+    if let Ok(enabled) = env::var("AKARI_SPLASH") {
+        environment.push(format!("AKARI_SPLASH={enabled}"));
+    }
     Ok((command, environment))
 }
 
@@ -165,26 +168,30 @@ pub fn exec_desktop() -> io::Result<()> {
     command
         .stdout(Stdio::from(log.try_clone()?))
         .stderr(Stdio::from(log.try_clone()?));
-    let splash = match env::var_os("AKARI_SPLASH_BIN") {
-        Some(path) => PathBuf::from(path),
-        None => env::current_exe()?.with_file_name("akari-splash"),
-    };
-    // This code is the user launcher, not the authentication runtime. A reaped
-    // renderer has closed every display FD before the desktop may acquire one.
-    // Failure remains optional, and renderer/shell output never reaches the VT.
-    match Command::new(&splash)
-        .arg("kms")
-        .env("AKARI_SPLASH_PARENT_PID", std::process::id().to_string())
-        .stdin(Stdio::null())
-        .stdout(log.try_clone()?)
-        .stderr(log.try_clone()?)
-        .status()
-    {
-        Ok(status) => {
-            let _ = writeln!(log, "event=splash_finished status={status}");
-        }
-        Err(error) => {
-            let _ = writeln!(log, "event=splash_unavailable error={error:?}");
+    if env::var_os("AKARI_SPLASH").is_some_and(|value| value == "0") {
+        let _ = writeln!(log, "event=splash_skipped");
+    } else {
+        let splash = match env::var_os("AKARI_SPLASH_BIN") {
+            Some(path) => PathBuf::from(path),
+            None => env::current_exe()?.with_file_name("akari-splash"),
+        };
+        // This code is the user launcher, not the authentication runtime. A reaped
+        // renderer has closed every display FD before the desktop may acquire one.
+        // Failure remains optional, and renderer/shell output never reaches the VT.
+        match Command::new(&splash)
+            .arg("kms")
+            .env("AKARI_SPLASH_PARENT_PID", std::process::id().to_string())
+            .stdin(Stdio::null())
+            .stdout(log.try_clone()?)
+            .stderr(log.try_clone()?)
+            .status()
+        {
+            Ok(status) => {
+                let _ = writeln!(log, "event=splash_finished status={status}");
+            }
+            Err(error) => {
+                let _ = writeln!(log, "event=splash_unavailable error={error:?}");
+            }
         }
     }
     let error = command.exec();
