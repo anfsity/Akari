@@ -1,0 +1,92 @@
+name: Compatibility report
+description: Report real boot, greetd, GPU, compositor, or keyring behavior on another environment.
+title: "[Compatibility]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for bare-metal or VM tests of `akari install`, `akari greetd-test`, `akari login enable`, session launch, or keyring unlock.
+
+        Test display-manager changes through `akari greetd-test` when possible, or keep a recovery TTY available. Before attaching logs, remove usernames, hostnames, paths containing personal names, and any other private information.
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and version
+      placeholder: "Example: Debian 13, Fedora 43, Ubuntu 25.10"
+    validations:
+      required: true
+  - type: input
+    id: init_pam
+    attributes:
+      label: Init and PAM setup
+      placeholder: "Example: systemd, common-auth, SELinux enforcing"
+    validations:
+      required: true
+  - type: textarea
+    id: gpu
+    attributes:
+      label: GPU and driver
+      description: Include hybrid graphics, multi-monitor layout, and fractional scaling when relevant.
+      placeholder: "Example: AMD RX 7900 XTX, amdgpu, one 4K display at 150% scale"
+    validations:
+      required: true
+  - type: input
+    id: session
+    attributes:
+      label: Target desktop session
+      placeholder: "Example: Hyprland, Sway, KDE Plasma, GNOME, Niri"
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Test environment
+      options:
+        - Bare metal
+        - QEMU/KVM with virtio-gpu
+        - Other virtual machine
+    validations:
+      required: true
+  - type: checkboxes
+    id: stages
+    attributes:
+      label: Stages exercised
+      options:
+        - label: "`akari install` or distribution packages"
+        - label: "`akari greetd-test`"
+        - label: "`akari login enable`"
+        - label: Greeter authentication
+        - label: Target session launch
+        - label: Keyring unlock
+  - type: textarea
+    id: result
+    attributes:
+      label: Result and failing stage
+      description: State what succeeded and what failed, including the first visible symptom.
+      placeholder: "Installation succeeded; Sway greeter started; login succeeded, but the Hyprland session exited immediately."
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs and configuration
+      description: |
+        Useful commands include `akari login status`, `akari login logs --component service`, and logs under `~/.local/state/akari/sessions/`.
+        Paste only the relevant, sanitized excerpt.
+      render: text
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: Akari version or commit
+      placeholder: "Example: v0.1.0 or f19f78d"
+    validations:
+      required: false
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Add workaround details, recovery steps, PAM/package differences, or screenshots.
+    validations:
+      required: false

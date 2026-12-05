@@ -173,6 +173,8 @@ For keyring PAM configuration (`--keyring auto|gnome|kwallet`), Gaze face authen
   - Seamless boot/session display handoff without black screens ([Issue #6](https://github.com/anfsity/Akari/issues/6))
   - Cross-distro, GPU driver, and compositor compatibility reports ([Issue #7](https://github.com/anfsity/Akari/issues/7))
 
+Use the [compatibility report form](https://github.com/anfsity/Akari/issues/new?template=compatibility-report.yml) for bare-metal and QEMU/KVM results. Include the failing stage and sanitized logs; remove usernames and other personal data before posting.
+
 ## Documentation
 
 Full documentation and guides are available on the [documentation site](https://anfsity.github.io/Akari/) (and in the [`docs/`](docs/) directory):
